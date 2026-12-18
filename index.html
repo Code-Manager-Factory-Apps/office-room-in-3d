@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Office Room in 3D — Interactive Scene</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #111318;
+      --panel: rgba(20, 23, 30, 0.82);
+      --panel-border: rgba(255, 255, 255, 0.12);
+      --text: #f3f5f8;
+      --muted: #9aa3b2;
+      --accent: #4f7cff;
+      --accent-soft: rgba(79, 124, 255, 0.18);
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    #canvas-wrap:active {
+      cursor: grabbing;
+    }
+
+    /* Top bar */
+    .hud-top {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .brand-card {
+      pointer-events: auto;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 12px rgba(52, 211, 153, 0.8);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .top-actions {
+      pointer-events: auto;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--panel-border);
+      background: var(--panel);
+      color: var(--text);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: rgba(34, 39, 50, 0.92);
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    .btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #dce6ff;
+    }
+
+    /* Reference photo floating card */
+    .ref-card {
+      position: fixed;
+      top: 84px;
+      right: 16px;
+      width: 240px;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      z-index: 10;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .ref-card.hidden {
+      opacity: 0;
+      transform: translateY(-8px) scale(0.98);
+      pointer-events: none;
+    }
+
+    .ref-header {
+      padding: 8px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--panel-border);
+    }
+
+    .ref-card img {
+      display: block;
+      width: 100%;
+      height: auto;
+      object-fit: cover;
+    }
+
+    /* Bottom camera bar */
+    .hud-bottom {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: calc(100vw - 32px);
+      background: var(--panel);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      z-index: 10;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud-bottom .btn {
+      background: transparent;
+      border-color: transparent;
+      padding: 8px 13px;
+      border-radius: 10px;
+    }
+
+    .hud-bottom .btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .hud-bottom .btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: transparent;
+    }
+
+    .hint {
+      position: fixed;
+      bottom: 74px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.65);
+      background: rgba(17, 19, 24, 0.6);
+      padding: 4px 10px;
+      border-radius: 999px;
+      pointer-events: none;
+      z-index: 9;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 640px) {
+      .ref-card {
+        width: 160px;
+        top: auto;
+        bottom: 84px;
+        right: 12px;
+      }
+      .brand-sub {
+        display: none;
+      }
+      .hint {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <header class="hud-top">
+    <div class="brand-card">
+      <span class="brand-dot"></span>
+      <div>
+        <div class="brand-title">Office Room in 3D</div>
+        <div class="brand-sub">Full-room 3D reconstruction &middot; Seated figure</div>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button class="btn active" id="btn-ref" type="button">Reference Photo</button>
+      <button class="btn" id="btn-orbit" type="button">Auto-Orbit</button>
+      <button class="btn" id="btn-ceiling" type="button">Ceiling: Closed</button>
+      <button class="btn" id="btn-light" type="button">Lighting: Warm</button>
+    </div>
+  </header>
+
+  <aside class="ref-card" id="ref-card">
+    <div class="ref-header">
+      <span>Reference Photo</span>
+      <span>Original Angle</span>
+    </div>
+    <img src="assets/room_source.jpg" alt="Original office room reference photo" />
+  </aside>
+
+  <div class="hint">Drag to orbit &middot; Scroll to zoom &middot; Right-drag to pan</div>
+
+  <nav class="hud-bottom" aria-label="Camera views">
+    <button class="btn active" data-cam="photo" type="button">Photo Angle</button>
+    <button class="btn" data-cam="quarter" type="button">3/4 Room</button>
+    <button class="btn" data-cam="side" type="button">Side View</button>
+    <button class="btn" data-cam="rear" type="button">Rear View</button>
+    <button class="btn" data-cam="person" type="button">Person Close-Up</button>
+    <button class="btn" data-cam="top" type="button">Top-Down</button>
+  </nav>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const container = document.getElementById('canvas-wrap');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x16181f);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.05, 40);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 0.65;
+    controls.maxDistance = 6.2;
+    controls.maxPolarAngle = Math.PI * 0.94;
+
+    // --- Procedural Textures ---
+    function makeTileTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#e5dfd4';
+      ctx.fillRect(0, 0, 512, 512);
+      // Subtle ceramic speckle
+      for (let i = 0; i < 2400; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(140,128,112,0.05)';
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
+      }
+      ctx.strokeStyle = '#c5bdb0';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, 508, 508);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(9, 8);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function makeWoodTexture(base = '#9a6537', grain = '#7a4b24') {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = base;
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = grain;
+      ctx.globalAlpha = 0.25;
+      for (let y = 0; y < 256; y += 5) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(85, y + Math.sin(y * 0.1) * 4, 170, y - Math.cos(y * 0.1) * 4, 256, y);
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function makeCrestTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 128, 128);
+      ctx.strokeStyle = '#9aa4ba';
+      ctx.fillStyle = '#1e2436';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(22, 18);
+      ctx.lineTo(106, 18);
+      ctx.lineTo(106, 66);
+      ctx.quadraticCurveTo(106, 104, 64, 116);
+      ctx.quadraticCurveTo(22, 104, 22, 66);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#cfd6e6';
+      ctx.font = 'bold 34px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('MW', 64, 62);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function makeUmbrellaTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#f3f6fa';
+      ctx.fillRect(0, 0, 256, 512);
+      ctx.fillStyle = '#1e4a96';
+      ctx.fillRect(0, 0, 128, 512);
+      ctx.save();
+      ctx.translate(185, 256);
+      ctx.rotate(Math.PI / 2);
+      ctx.fillStyle = '#1e3a6e';
+      ctx.font = 'bold 28px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('PHARMACY', 0, 0);
+      ctx.restore();
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // --- Materials ---
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xefe9de, roughness: 0.88, metalness: 0.0 });
+    const ceilingMat = new THREE.MeshStandardMaterial({ color: 0xf7f4ee, roughness: 0.92 });
+    const floorMat = new THREE.MeshStandardMaterial({ map: makeTileTexture(), roughness: 0.35, metalness: 0.04 });
+    const woodMat = new THREE.MeshStandardMaterial({ map: makeWoodTexture(), roughness: 0.45, metalness: 0.05 });
+    const skirtingMat = new THREE.MeshStandardMaterial({ map: makeWoodTexture('#7c5230', '#5c3a1e'), roughness: 0.55 });
+    const cushionMat = new THREE.MeshStandardMaterial({ color: 0xbcb9b3, roughness: 0.88 });
+    const blackPlasticMat = new THREE.MeshStandardMaterial({ color: 0x1d1f24, roughness: 0.42, metalness: 0.12 });
+    const meshBackMat = new THREE.MeshStandardMaterial({ color: 0x181a1f, roughness: 0.82 });
+    const deskMat = new THREE.MeshStandardMaterial({ color: 0x2c2f34, roughness: 0.38, metalness: 0.08 });
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xdbe7e8, roughness: 0.08, metalness: 0.05, transmission: 0.65, transparent: true, opacity: 0.72
+    });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0x9b684b, roughness: 0.62 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x171515, roughness: 0.85 });
+    const poloMat = new THREE.MeshStandardMaterial({ color: 0x293048, roughness: 0.82 });
+    const trousersMat = new THREE.MeshStandardMaterial({ color: 0x24262c, roughness: 0.78 });
+    const shoeMat = new THREE.MeshStandardMaterial({ color: 0x18191d, roughness: 0.48 });
+
+    // --- Room Shell (Closed 4.6m x 4.0m x 2.75m room) ---
+    const roomW = 4.6, roomD = 4.0, roomH = 2.75;
+    const roomGroup = new THREE.Group();
+    scene.add(roomGroup);
+
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    roomGroup.add(floor);
+
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), ceilingMat);
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.y = roomH;
+    roomGroup.add(ceiling);
+
+    // Recessed LED ceiling panel
+    const lightPanel = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 0.03, 0.55),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff7e8, emissiveIntensity: 1.4 })
+    );
+    lightPanel.position.set(0, roomH - 0.015, 0.1);
+    roomGroup.add(lightPanel);
+
+    function addWall(w, h, x, y, z, ry) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), wallMat);
+      m.position.set(x, y, z);
+      m.rotation.y = ry;
+      m.receiveShadow = true;
+      roomGroup.add(m);
+      // Skirting board
+      const sk = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, 0.02), skirtingMat);
+      sk.position.set(x, 0.05, z);
+      sk.rotation.y = ry;
+      sk.translateZ(0.01);
+      sk.receiveShadow = true;
+      roomGroup.add(sk);
+    }
+
+    addWall(roomW, roomH, 0, roomH / 2, -roomD / 2, 0);              // Back wall
+    addWall(roomW, roomH, 0, roomH / 2, roomD / 2, Math.PI);         // Front wall
+    addWall(roomD, roomH, -roomW / 2, roomH / 2, 0, Math.PI / 2);    // Left wall
+    addWall(roomD, roomH, roomW / 2, roomH / 2, 0, -Math.PI / 2);    // Right wall
+
+    // Office door on left wall for realism
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.08, 0.88), woodMat);
+    door.position.set(-roomW / 2 + 0.02, 1.04, 0.85);
+    roomGroup.add(door);
+
+    // --- Carved Wooden Armchair / Bench behind the person ---
+    const bench = new THREE.Group();
+    bench.position.set(0.18, 0, -1.25);
+    scene.add(bench);
+
+    // Seat frame
+    const benchFrame = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.1, 0.62), woodMat);
+    benchFrame.position.set(0, 0.42, 0);
+    benchFrame.castShadow = true; benchFrame.receiveShadow = true;
+    bench.add(benchFrame);
+
+    // Grey seat cushion
+    const benchCushion = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.11, 0.58), cushionMat);
+    benchCushion.position.set(0, 0.52, 0.01);
+    benchCushion.castShadow = true; benchCushion.receiveShadow = true;
+    bench.add(benchCushion);
+
+    // 4 wooden legs
+    [[-0.63, -0.26], [0.63, -0.26], [-0.63, 0.26], [0.63, 0.26]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.44, 0.07), woodMat);
+      leg.position.set(lx, 0.22, lz);
+      leg.castShadow = true;
+      bench.add(leg);
+    });
+
+    // Curved wooden side arms + backrest
+    const benchBack = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.34, 0.06), woodMat);
+    benchBack.position.set(0, 0.7, -0.28);
+    benchBack.castShadow = true;
+    bench.add(benchBack);
+
+    [-0.65, 0.65].forEach((ax) => {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.62), woodMat);
+      arm.position.set(ax, 0.62, 0);
+      arm.rotation.x = 0.22;
+      arm.castShadow = true;
+      bench.add(arm);
+    });
+
+    // --- Side Table with Glass Top (Right side) ---
+    const sideTable = new THREE.Group();
+    sideTable.position.set(1.52, 0, -1.05);
+    scene.add(sideTable);
+
+    const sideFrame = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.04, 0.56), blackPlasticMat);
+    sideFrame.position.y = 0.56;
+    sideTable.add(sideFrame);
+
+    const glassTop = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.015, 0.52), glassMat);
+    glassTop.position.y = 0.585;
+    sideTable.add(glassTop);
+
+    [[-0.28, -0.24], [0.28, -0.24], [-0.28, 0.24], [0.28, 0.24]].forEach(([lx, lz]) => {
+      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.56, 12), blackPlasticMat);
+      l.position.set(lx, 0.28, lz);
+      l.castShadow = true;
+      sideTable.add(l);
+    });
+
+    // --- Folded Blue-and-White Umbrella leaning at far right ---
+    const umbrella = new THREE.Group();
+    umbrella.position.set(1.18, 0.48, -1.12);
+    umbrella.rotation.z = -0.09;
+    umbrella.rotation.x = 0.06;
+    const umbBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.032, 0.052, 0.88, 16),
+      new THREE.MeshStandardMaterial({ map: makeUmbrellaTexture(), roughness: 0.55 })
+    );
+    umbBody.castShadow = true;
+    umbrella.add(umbBody);
+    const umbHandle = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.011, 10, 18, Math.PI), blackPlasticMat);
+    umbHandle.position.set(0.04, 0.46, 0);
+    umbrella.add(umbHandle);
+    const umbTip = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.004, 0.08, 8), blackPlasticMat);
+    umbTip.position.y = -0.47;
+    umbrella.add(umbTip);
+    scene.add(umbrella);
+
+    // --- Floor Cables (right side near bench leg) ---
+    const cableCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.58, 0.012, -0.92),
+      new THREE.Vector3(0.75, 0.012, -1.05),
+      new THREE.Vector3(0.92, 0.012, -0.95),
+      new THREE.Vector3(1.14, 0.012, -1.18),
+      new THREE.Vector3(1.42, 0.012, -1.35)
+    ]);
+    const cable = new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 32, 0.008, 8, false), blackPlasticMat);
+    scene.add(cable);
+
+    // --- Foreground Office Desk (dark tabletop visible at bottom-right in photo) ---
+    const desk = new THREE.Group();
+    desk.position.set(0.32, 0, 0.82);
+    scene.add(desk);
+
+    const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.045, 0.72), deskMat);
+    deskTop.position.y = 0.74;
+    deskTop.castShadow = true; deskTop.receiveShadow = true;
+    desk.add(deskTop);
+
+    [[-0.72, -0.3], [0.72, -0.3], [-0.72, 0.3], [0.72, 0.3]].forEach(([lx, lz]) => {
+      const dl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.74, 0.05), blackPlasticMat);
+      dl.position.set(lx, 0.37, lz);
+      dl.castShadow = true;
+      desk.add(dl);
+    });
+
+    // --- Black Office Chair ---
+    const chair = new THREE.Group();
+    chair.position.set(0, 0, -0.15);
+    scene.add(chair);
+
+    // 5-star caster base
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.34, 16), blackPlasticMat);
+    hub.position.y = 0.25;
+    chair.add(hub);
+
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.032, 0.04), blackPlasticMat);
+      spoke.position.set(Math.cos(a) * 0.16, 0.075, Math.sin(a) * 0.16);
+      spoke.rotation.y = -a;
+      chair.add(spoke);
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.03, 12), blackPlasticMat);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(Math.cos(a) * 0.3, 0.028, Math.sin(a) * 0.3);
+      chair.add(wheel);
+    }
+
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.08, 0.5), meshBackMat);
+    seat.position.y = 0.46;
+    seat.castShadow = true; seat.receiveShadow = true;
+    chair.add(seat);
+
+    const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.56, 0.05), meshBackMat);
+    backrest.position.set(0, 0.78, -0.24);
+    backrest.rotation.x = -0.08;
+    backrest.castShadow = true;
+    chair.add(backrest);
+
+    // Curved armrests
+    [-0.29, 0.29].forEach((ax) => {
+      const armPost = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.24, 0.05), blackPlasticMat);
+      armPost.position.set(ax, 0.58, -0.05);
+      chair.add(armPost);
+      const armPad = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.035, 0.34), blackPlasticMat);
+      armPad.position.set(ax, 0.7, 0.02);
+      armPad.castShadow = true;
+      chair.add(armPad);
+    });
+
+    // --- Seated Person (Complete 3D Human Figure) ---
+    const person = new THREE.Group();
+    person.position.set(0, 0, -0.13);
+    scene.add(person);
+
+    // Pelvis / hips
+    const hips = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.16, 0.28), trousersMat);
+    hips.position.set(0, 0.56, 0.0);
+    hips.castShadow = true;
+    person.add(hips);
+
+    // Torso (navy polo)
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.19, 0.52, 24), poloMat);
+    torso.scale.set(1.18, 1, 0.72);
+    torso.position.set(0, 0.88, -0.02);
+    torso.castShadow = true;
+    person.add(torso);
+
+    // Shoulders
+    const shoulders = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.34, 12, 20), poloMat);
+    shoulders.rotation.z = Math.PI / 2;
+    shoulders.position.set(0, 1.1, -0.02);
+    shoulders.castShadow = true;
+    person.add(shoulders);
+
+    // Polo collar & placket
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.022, 10, 24), poloMat);
+    collar.rotation.x = Math.PI / 2 + 0.12;
+    collar.position.set(0, 1.175, 0.01);
+    person.add(collar);
+
+    const placket = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.16, 0.012), new THREE.MeshStandardMaterial({ color: 0x22283d, roughness: 0.8 }));
+    placket.position.set(0, 1.08, 0.145);
+    person.add(placket);
+
+    // MW Crest on left chest
+    const crest = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.052, 0.056),
+      new THREE.MeshStandardMaterial({ map: makeCrestTexture(), transparent: true, roughness: 0.7 })
+    );
+    crest.position.set(0.11, 1.03, 0.148);
+    crest.rotation.y = 0.18;
+    person.add(crest);
+
+    // Neck
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.068, 0.11, 18), skinMat);
+    neck.position.set(0, 1.22, 0.0);
+    person.add(neck);
+
+    // Complete Head (brown skin, black beard, short dark hair)
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 1.35, 0.02);
+    person.add(headGroup);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 28, 24), skinMat);
+    head.scale.set(0.92, 1.08, 0.98);
+    head.castShadow = true;
+    headGroup.add(head);
+
+    // Short dark hair cap
+    const hair = new THREE.Mesh(
+      new THREE.SphereGeometry(0.119, 24, 20, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      hairMat
+    );
+    hair.scale.set(0.94, 1.05, 1.01);
+    hair.position.set(0, 0.015, -0.012);
+    headGroup.add(hair);
+
+    // Black beard (chin + jaw)
+    const beard = new THREE.Mesh(
+      new THREE.SphereGeometry(0.106, 22, 16, 0, Math.PI * 2, Math.PI * 0.56, Math.PI * 0.44),
+      hairMat
+    );
+    beard.scale.set(0.93, 1.05, 1.03);
+    beard.position.set(0, -0.018, 0.012);
+    headGroup.add(beard);
+
+    // Subtle facial features (nose, eyes, ears)
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.042, 10), skinMat);
+    nose.rotation.x = Math.PI / 2;
+    nose.position.set(0, 0.0, 0.112);
+    headGroup.add(nose);
+
+    [-0.036, 0.036].forEach((ex) => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.011, 12, 12), hairMat);
+      eye.position.set(ex, 0.026, 0.098);
+      headGroup.add(eye);
+    });
+    [-0.105, 0.105].forEach((ex) => {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 12), skinMat);
+      ear.scale.set(0.5, 1.1, 0.7);
+      ear.position.set(ex, 0.0, -0.005);
+      headGroup.add(ear);
+    });
+
+    // Arms (short polo sleeves + bare forearms + hands resting on thighs)
+    [-1, 1].forEach((side) => {
+      const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.14, 10, 16), poloMat);
+      sleeve.position.set(side * 0.26, 1.0, 0.02);
+      sleeve.rotation.z = side * 0.28;
+      sleeve.rotation.x = -0.2;
+      sleeve.castShadow = true;
+      person.add(sleeve);
+
+      const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.24, 10, 16), skinMat);
+      forearm.position.set(side * 0.26, 0.79, 0.14);
+      forearm.rotation.x = 0.72;
+      forearm.rotation.z = -side * 0.22;
+      forearm.castShadow = true;
+      person.add(forearm);
+
+      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.032, 0.11), skinMat);
+      hand.position.set(side * 0.16, 0.64, 0.28);
+      hand.rotation.y = -side * 0.25;
+      hand.castShadow = true;
+      person.add(hand);
+    });
+
+    // Legs (thighs, shins, shoes)
+    [-0.13, 0.13].forEach((lx) => {
+      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.082, 0.34, 12, 18), trousersMat);
+      thigh.rotation.x = Math.PI / 2;
+      thigh.position.set(lx, 0.56, 0.22);
+      thigh.castShadow = true;
+      person.add(thigh);
+
+      const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.064, 0.38, 12, 18), trousersMat);
+      shin.position.set(lx, 0.27, 0.42);
+      shin.castShadow = true;
+      person.add(shin);
+
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.065, 0.22), shoeMat);
+      shoe.position.set(lx, 0.035, 0.48);
+      shoe.castShadow = true;
+      person.add(shoe);
+    });
+
+    // --- Lighting ---
+    const hemiLight = new THREE.HemisphereLight(0xfff8ed, 0xd8cfc2, 0.85);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfff4e0, 1.15);
+    keyLight.position.set(0.8, 2.55, 1.4);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.bias = -0.0004;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.PointLight(0xfff2dc, 0.65, 8);
+    fillLight.position.set(-1.3, 2.2, 0.5);
+    scene.add(fillLight);
+
+    // --- Camera Presets ---
+    const presets = {
+      photo:   { pos: [0.02, 1.02, 0.92], target: [0.02, 0.92, -0.15] },
+      quarter: { pos: [-1.55, 1.55, 1.75], target: [0.1, 0.82, -0.35] },
+      side:    { pos: [-2.0, 1.15, -0.1], target: [0.05, 0.85, -0.15] },
+      rear:    { pos: [-0.8, 1.45, -1.78], target: [0.05, 0.85, 0.0] },
+      person:  { pos: [0.35, 1.28, 0.88], target: [0.0, 1.12, -0.12] },
+      top:     { pos: [0.0, 3.6, 0.55], target: [0.0, 0.4, -0.35] }
+    };
+
+    let animTargetPos = null;
+    let animTargetLook = null;
+
+    function setCameraPreset(name, instant = false) {
+      const p = presets[name];
+      if (!p) return;
+      if (name === 'top' && ceiling.visible) {
+        ceiling.visible = false;
+        lightPanel.visible = false;
+        btnCeiling.textContent = 'Ceiling: Cutaway';
+        btnCeiling.classList.add('active');
+      }
+      if (instant) {
+        camera.position.set(...p.pos);
+        controls.target.set(...p.target);
+        controls.update();
+      } else {
+        animTargetPos = new THREE.Vector3(...p.pos);
+        animTargetLook = new THREE.Vector3(...p.target);
+      }
+      document.querySelectorAll('[data-cam]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.cam === name);
+      });
+    }
+
+    setCameraPreset('photo', true);
+
+    // --- UI Controls ---
+    document.querySelectorAll('[data-cam]').forEach((btn) => {
+      btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam));
+    });
+
+    const btnRef = document.getElementById('btn-ref');
+    const refCard = document.getElementById('ref-card');
+    btnRef.addEventListener('click', () => {
+      const hidden = refCard.classList.toggle('hidden');
+      btnRef.classList.toggle('active', !hidden);
+    });
+
+    const btnOrbit = document.getElementById('btn-orbit');
+    btnOrbit.addEventListener('click', () => {
+      controls.autoRotate = !controls.autoRotate;
+      controls.autoRotateSpeed = 1.4;
+      btnOrbit.classList.toggle('active', controls.autoRotate);
+    });
+
+    const btnCeiling = document.getElementById('btn-ceiling');
+    btnCeiling.addEventListener('click', () => {
+      const next = !ceiling.visible;
+      ceiling.visible = next;
+      lightPanel.visible = next;
+      btnCeiling.textContent = next ? 'Ceiling: Closed' : 'Ceiling: Cutaway';
+      btnCeiling.classList.toggle('active', !next);
+    });
+
+    let warmMode = true;
+    const btnLight = document.getElementById('btn-light');
+    btnLight.addEventListener('click', () => {
+      warmMode = !warmMode;
+      keyLight.color.setHex(warmMode ? 0xfff4e0 : 0xeaf2ff);
+      hemiLight.color.setHex(warmMode ? 0xfff8ed : 0xf0f6ff);
+      btnLight.textContent = warmMode ? 'Lighting: Warm' : 'Lighting: Daylight';
+      btnLight.classList.toggle('active', !warmMode);
+    });
+
+    controls.addEventListener('start', () => {
+      animTargetPos = null;
+      animTargetLook = null;
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (animTargetPos && animTargetLook) {
+        camera.position.lerp(animTargetPos, 0.08);
+        controls.target.lerp(animTargetLook, 0.08);
+        if (camera.position.distanceTo(animTargetPos) < 0.015) {
+          animTargetPos = null;
+          animTargetLook = null;
+        }
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
